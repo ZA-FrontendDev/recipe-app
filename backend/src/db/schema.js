@@ -5,6 +5,7 @@ import {
   date,
   timestamp,
   integer,
+  jsonb,
 } from "drizzle-orm/pg-core";
 
 export const favoritesTable = pgTable("favorites", {
@@ -27,5 +28,20 @@ export const usersTable = pgTable("users", {
   image: text("image"),
   bio: text("bio"),
   dateOfBirth: date("date_of_birth"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const userRecipesTable = pgTable("user_recipes", {
+  id: serial("id").primaryKey(),
+  userId: text("user_id").notNull(),
+  title: text("title").notNull(),
+  description: text("description"),
+  image: text("image").notNull(),
+  cookTime: text("cook_time"),
+  servings: text("servings"),
+  category: text("category"),
+  area: text("area"),
+  ingredients: jsonb("ingredients").notNull(),
+  instructions: jsonb("instructions").notNull(),
   createdAt: timestamp("created_at").defaultNow(),
 });

@@ -15,6 +15,13 @@
       "when": 1771067389607,
       "tag": "0001_noisy_gauntlet",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1781394000000,
+      "tag": "0002_bright_starhawk",
+      "breakpoints": true
     }
   ]
 }

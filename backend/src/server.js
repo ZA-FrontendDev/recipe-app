@@ -1,8 +1,8 @@
 import express from "express";
 import { ENV } from "./config/env.js";
 import { db } from "./config/db.js";
-import { favoritesTable, usersTable } from "./db/schema.js";
-import { and, eq } from "drizzle-orm";
+import { favoritesTable, userRecipesTable, usersTable } from "./db/schema.js";
+import { and, desc, eq } from "drizzle-orm";
 import job from "./config/cron.js";
 
 const app = express();
@@ -37,6 +37,16 @@ const normalizeDate = (value) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(normalizedValue)) return "INVALID_DATE";
 
   return normalizedValue;
+};
+
+const normalizeStringArray = (value) => {
+  if (!Array.isArray(value)) return null;
+
+  const normalizedArray = value
+    .map((item) => String(item).trim())
+    .filter(Boolean);
+
+  return normalizedArray.length > 0 ? normalizedArray : null;
 };
 
 app.get("/api/health", (req, res) => {
@@ -208,6 +218,116 @@ app.put("/api/users/:id", async (req, res) => {
     res.json(updatedUser[0]);
   } catch (error) {
     console.log("Error updating user", error);
+    res.status(500).json({ error: "Something went wrong" });
+  }
+});
+
+// ------------------------------------ user recipe routes ----------------------------------
+
+app.post("/api/user-recipes", async (req, res) => {
+  try {
+    const {
+      userId,
+      title,
+      description,
+      image,
+      cookTime,
+      servings,
+      category,
+      area,
+      ingredients,
+      instructions,
+    } = req.body;
+
+    const normalizedIngredients = normalizeStringArray(ingredients);
+    const normalizedInstructions = normalizeStringArray(instructions);
+
+    if (!userId || !title || !image || !normalizedIngredients || !normalizedInstructions) {
+      return res.status(400).json({
+        error: "User, title, image, ingredients, and instructions are required",
+      });
+    }
+
+    const newRecipe = await db
+      .insert(userRecipesTable)
+      .values({
+        userId,
+        title: String(title).trim(),
+        description: normalizeOptionalText(description),
+        image: String(image).trim(),
+        cookTime: normalizeOptionalText(cookTime),
+        servings: normalizeOptionalText(servings),
+        category: normalizeOptionalText(category),
+        area: normalizeOptionalText(area),
+        ingredients: normalizedIngredients,
+        instructions: normalizedInstructions,
+      })
+      .returning();
+
+    res.status(201).json(newRecipe[0]);
+  } catch (error) {
+    console.log("Error creating user recipe", error);
+    res.status(500).json({ error: "Something went wrong" });
+  }
+});
+
+app.get("/api/user-recipes/user/:userId", async (req, res) => {
+  try {
+    const { userId } = req.params;
+
+    const recipes = await db
+      .select()
+      .from(userRecipesTable)
+      .where(eq(userRecipesTable.userId, userId))
+      .orderBy(desc(userRecipesTable.createdAt));
+
+    res.json(recipes);
+  } catch (error) {
+    console.log("Error fetching user recipes", error);
+    res.status(500).json({ error: "Something went wrong" });
+  }
+});
+
+app.get("/api/user-recipes/:id", async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const recipe = await db.query.userRecipesTable.findFirst({
+      where: (recipe, { eq }) => eq(recipe.id, parseInt(id, 10)),
+    });
+
+    if (!recipe) {
+      return res.status(404).json({ error: "Recipe not found" });
+    }
+
+    res.json(recipe);
+  } catch (error) {
+    console.log("Error fetching user recipe", error);
+    res.status(500).json({ error: "Something went wrong" });
+  }
+});
+
+app.delete("/api/user-recipes/:id", async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { userId } = req.body;
+
+    if (!userId) {
+      return res.status(400).json({ error: "User id is required" });
+    }
+
+    await db
+      .delete(userRecipesTable)
+      .where(
+        and(
+          eq(userRecipesTable.id, parseInt(id, 10)),
+          eq(userRecipesTable.userId, userId),
+        ),
+      );
+
+    res.json({ success: true });
+  } catch (error) {
+    console.log("Error deleting user recipe", error);
     res.status(500).json({ error: "Something went wrong" });
   }
 });
