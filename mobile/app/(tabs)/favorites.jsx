@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 import {
   Alert,
   FlatList,
+  Image,
   ScrollView,
+  StyleSheet,
   Text,
   TouchableOpacity,
   View,
@@ -15,14 +17,18 @@ import NoFavoritesFound from "../../components/NoFavoritesFound";
 import RecipeCard from "../../components/RecipeCard";
 import { API_URL } from "../../constants/api";
 import { COLORS } from "../../constants/colors";
+import { useAppProfile } from "../../hooks/useAppProfile";
 
 const FavoritesScreen = () => {
   const { signOut } = useClerk();
   const { user } = useUser();
+  const { profile } = useAppProfile(user?.id);
   const [favoriteRecipes, setFavoriteRecipes] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (!user?.id) return;
+
     const loadFavorites = async () => {
       try {
         const response = await fetch(`${API_URL}/favorites/${user.id}`);
@@ -46,8 +52,7 @@ const FavoritesScreen = () => {
     };
 
     loadFavorites();
-    console.log("User response", user);
-  }, [user.id]);
+  }, [user?.id]);
 
   const handleSignOut = () => {
     Alert.alert("Logout", "Are you sure you want to logout?", [
@@ -58,17 +63,28 @@ const FavoritesScreen = () => {
 
   if (loading) return <LoadingSpinner message="Loading your favorites..." />;
 
+  const avatarUri = profile?.image || user?.imageUrl;
+
   return (
     <View style={favoritesStyles.container}>
       <ScrollView showsVerticalScrollIndicator={false}>
         <View style={favoritesStyles.header}>
           <Text style={favoritesStyles.title}>Favorites</Text>
-          <TouchableOpacity
-            style={favoritesStyles.logoutButton}
-            onPress={handleSignOut}
-          >
-            <Ionicons name="log-out-outline" size={22} color={COLORS.text} />
-          </TouchableOpacity>
+          <View style={styles.headerActions}>
+            {avatarUri ? (
+              <Image source={{ uri: avatarUri }} style={styles.avatar} />
+            ) : (
+              <View style={styles.avatarPlaceholder}>
+                <Ionicons name="person" size={16} color={COLORS.textLight} />
+              </View>
+            )}
+            <TouchableOpacity
+              style={favoritesStyles.logoutButton}
+              onPress={handleSignOut}
+            >
+              <Ionicons name="log-out-outline" size={22} color={COLORS.text} />
+            </TouchableOpacity>
+          </View>
         </View>
 
         <View style={favoritesStyles.recipesSection}>
@@ -87,4 +103,26 @@ const FavoritesScreen = () => {
     </View>
   );
 };
+
+const styles = StyleSheet.create({
+  headerActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  avatar: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+  },
+  avatarPlaceholder: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: COLORS.background,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+});
+
 export default FavoritesScreen;
